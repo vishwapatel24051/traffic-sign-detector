@@ -1,0 +1,11 @@
+.venv/
+data/
+runs/
+outputs/*.png
+outputs/*.jpg
+__pycache__/
+*.pyc
+.DS_Store
+*.pt
+*.onnx
+gradio_cached_examples/
