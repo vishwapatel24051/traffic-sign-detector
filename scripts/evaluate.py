@@ -13,6 +13,7 @@ Phase 5: evaluation.
   area per Phase 2 EDA -- so a full-frame view would make failures
   impossible to see) with GT and predicted boxes in different colors.
 """
+import argparse
 from pathlib import Path
 
 import numpy as np
@@ -23,10 +24,7 @@ from ultralytics import YOLO
 
 ROOT = Path(__file__).resolve().parent.parent
 YOLO_DIR = ROOT / "data" / "yolo"
-OUT_DIR = ROOT / "outputs" / "eval"
-OUT_DIR.mkdir(parents=True, exist_ok=True)
-WEIGHTS = ROOT / "runs" / "baseline_yolov8n" / "weights" / "best.pt"
-IMGSZ = 960
+
 IOU_MATCH_THRESH = 0.5
 PRED_CONF = 0.1  # low, so FP/FN analysis isn't blind to near-miss detections
 
@@ -229,6 +227,19 @@ def build_failure_grid(names, false_positives, false_negatives, true_positives, 
 
 
 def main():
+    global WEIGHTS, IMGSZ, OUT_DIR
+
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--weights", default=str(ROOT / "runs" / "baseline_yolov8n" / "weights" / "best.pt"))
+    parser.add_argument("--imgsz", type=int, default=960)
+    parser.add_argument("--out", default=str(ROOT / "outputs" / "eval"))
+    args = parser.parse_args()
+
+    WEIGHTS = Path(args.weights).resolve()
+    IMGSZ = args.imgsz
+    OUT_DIR = Path(args.out).resolve()
+    OUT_DIR.mkdir(parents=True, exist_ok=True)
+
     names = load_names()
     model = YOLO(str(WEIGHTS))
 
