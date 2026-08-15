@@ -9,3 +9,4 @@ __pycache__/
 *.pt
 *.onnx
 gradio_cached_examples/
+.claude/

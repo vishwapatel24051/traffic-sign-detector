@@ -43,22 +43,48 @@ def run_inference(image: Image.Image):
     return dets
 
 
+def _rects_overlap(a, b):
+    ax1, ay1, ax2, ay2 = a
+    bx1, by1, bx2, by2 = b
+    return ax1 < bx2 and bx1 < ax2 and ay1 < by2 and by1 < ay2
+
+
 def render(image: Image.Image, detections: list, threshold: float):
     if image is None:
         return None
     im = image.convert("RGB").copy()
     draw = ImageDraw.Draw(im)
     shown = [d for d in detections if d["conf"] >= threshold]
+
+    # draw all box outlines first, so label banners always sit on top of them
     for d in shown:
+        draw.rectangle(d["box"], outline=BOX_COLOR, width=3)
+
+    # place labels with collision avoidance: nearby/overlapping detections (a
+    # common occurrence -- multiple classes firing on the same sign location)
+    # get their banners stacked upward instead of drawn on top of each other
+    placed_rects = []
+    for d in sorted(shown, key=lambda d: -d["conf"]):
         left, top, right, bottom = d["box"]
-        draw.rectangle([left, top, right, bottom], outline=BOX_COLOR, width=3)
         label = f"{NAMES[d['class_id']]} {d['conf']:.2f}"
         tbox = draw.textbbox((0, 0), label, font=FONT)
         tw, th = tbox[2] - tbox[0], tbox[3] - tbox[1]
         label_left = max(0, min(left, im.width - tw - 6))
-        top_bg = max(0, top - th - 6)
-        draw.rectangle([label_left, top_bg, label_left + tw + 6, top], fill=BOX_COLOR)
-        draw.text((label_left + 3, top_bg + 2), label, fill="white", font=FONT)
+
+        candidate_top = top - th - 6
+        for _ in range(50):
+            top_bg = max(0, candidate_top)
+            rect = (label_left, top_bg, label_left + tw + 6, top_bg + th + 6)
+            if not any(_rects_overlap(rect, p) for p in placed_rects):
+                break
+            candidate_top -= (th + 6)
+            if candidate_top < -1000:
+                break
+        placed_rects.append(rect)
+
+        draw.rectangle(rect, fill=BOX_COLOR)
+        draw.text((rect[0] + 3, rect[1] + 2), label, fill="white", font=FONT)
+
     return im, f"{len(shown)} detection(s) shown (of {len(detections)} found above {MIN_CONF:.2f} confidence)"
 
 
